@@ -202,10 +202,9 @@ vec4 shade(vec2 at) {
         m = smoothstep(0.06, -0.06, uu + 0.06 - 0.16 * cos(clamp(l * 2.2, -1.57, 1.57)));
       }
     } else if (pat == 7) {
-      // Chubby Panda coat: black round ears, shoulder saddle, arms/legs & paws; plump white head & belly
-      if (part == 8 || (part >= 3 && part <= 7) || part == 1) m = 1.0;
+      // Chubby Panda coat: black round ears, shoulder saddle, arms/legs, paws & solid black bobtail
+      if (part == 8 || part == 9 || (part >= 3 && part <= 7) || part == 1) m = 1.0;
       if (part == 0) m = smoothstep(0.54, 0.72, T);
-      if (part == 9) m = smoothstep(0.35, 0.7, T) * 0.15;
     }
     col = mix(col, u_fur2.rgb, clamp(m, 0.0, 1.0));
     if (u_p3.z == 1.0 && part == 7) col = u_inner.rgb;
@@ -243,13 +242,13 @@ vec4 shade(vec2 at) {
     bool isPandaFace = (u_p1.x == 7.0);
     float fa = aa / u_headC.w * 1.2;
 
-    // Panda slanted oval dark eye patches behind eyes
+    // Panda slanted dark oval eye patches behind eyes (deeper black, bolder like reference)
     if (isPandaFace) {
-      vec2 ep = vec2(abs(l) - 0.40, uu - 0.04);
-      float ca = cos(0.42), sa = sin(0.42);
+      vec2 ep = vec2(abs(l) - 0.41, uu - 0.03);
+      float ca = cos(0.32), sa = sin(0.32);
       vec2 er = vec2(ep.x * ca - ep.y * sa, ep.x * sa + ep.y * ca);
-      float patchD = length(vec2(er.x / 0.25, er.y / 0.31)) - 1.0;
-      col = mix(col, u_fur2.rgb, cover(patchD * 0.25, fa));
+      float patchD = length(vec2(er.x / 0.31, er.y / 0.35)) - 1.0;
+      col = mix(col, vec3(0.085, 0.08, 0.105), cover(patchD * 0.28, fa));
     }
 
     // Rosy pink oval cheek blushes + cute eyebrow beans for Chibi Dogs & Panda
@@ -274,15 +273,25 @@ vec4 shade(vec2 at) {
         vec2 g = vec2(e.x, e.y / mix(0.4, 1.0, open));
         float r = length(g);
         if (isPandaFace) {
-          // Soft white ring so cute glossy panda eyes pop inside black patches
-          col = mix(col, vec3(0.96, 0.96, 0.95), cover(r - 0.96, fw) * 0.92);
-        }
-        col = mix(col, u_eye.rgb, cover(r - (isPandaFace ? 0.78 : 1.0), fw));
-        col = mix(col, u_pupil.rgb, cover(r - (isPandaFace ? 0.72 : u_p3.y), fw));
-        float gl = isChibiDogFace ? 0.27 : (u_p3.y > 0.8 ? 0.24 : 0.15);
-        col = mix(col, vec3(1.0), cover(length(g - vec2(-0.22, 0.26)) - gl, fw));
-        if (isChibiDogFace) {
-          col = mix(col, vec3(1.0), cover(length(g - vec2(0.16, -0.20)) - 0.12, fw));
+          // Deep glossy dark eyes inside bold black eye patches with 4-point star sparkle
+          col = mix(col, vec3(0.03, 0.025, 0.035), cover(r - 0.90, fw));
+          vec2 sg = abs(g - vec2(0.08, 0.24));
+          float star = max(
+            length(vec2(sg.x / 0.38, sg.y / 0.12)),
+            0.0
+          );
+          float starV = length(vec2(sg.x / 0.12, sg.y / 0.38));
+          float sparkle = min(star, starV) - 1.0;
+          col = mix(col, vec3(1.0), cover(sparkle * 0.12, fw));
+          col = mix(col, vec3(1.0), cover(length(g - vec2(-0.22, -0.22)) - 0.17, fw));
+        } else {
+          col = mix(col, u_eye.rgb, cover(r - 1.0, fw));
+          col = mix(col, u_pupil.rgb, cover(r - u_p3.y, fw));
+          float gl = isChibiDogFace ? 0.27 : (u_p3.y > 0.8 ? 0.24 : 0.15);
+          col = mix(col, vec3(1.0), cover(length(g - vec2(-0.22, 0.26)) - gl, fw));
+          if (isChibiDogFace) {
+            col = mix(col, vec3(1.0), cover(length(g - vec2(0.16, -0.20)) - 0.12, fw));
+          }
         }
       } else if (mode == 3) {
         float r = length(e);
@@ -294,9 +303,11 @@ vec4 shade(vec2 at) {
         vec2 g = vec2(e.x, e.y * sg + 0.45);
         float arc = max(abs(length(g) - 1.0) - 0.17, -(g.y - 0.25));
         vec3 diff = abs(u_eye.rgb - u_fur.rgb);
-        vec3 ec = (diff.r + diff.g + diff.b > 0.5 && u_p3.y < 0.8) ? u_eye.rgb : u_pupil.rgb;
+        vec3 ec = isPandaFace
+          ? vec3(0.96, 0.96, 0.96)
+          : (diff.r + diff.g + diff.b > 0.5 && u_p3.y < 0.8) ? u_eye.rgb : u_pupil.rgb;
         vec3 diff2 = abs(ec - u_fur.rgb);
-        if (diff2.r + diff2.g + diff2.b < 0.3) ec = u_eye.rgb;
+        if (!isPandaFace && diff2.r + diff2.g + diff2.b < 0.3) ec = u_eye.rgb;
         col = mix(col, ec, cover(arc, fw));
       }
     }
