@@ -17,8 +17,8 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, RunEven
 
 use crate::media::MediaInfo;
 
-const NOTCH_W: f64 = 620.0;
-const NOTCH_H: f64 = 330.0;
+const NOTCH_W: f64 = 640.0;
+const NOTCH_H: f64 = 360.0;
 const DOCK_H: f64 = 540.0;
 const DOCK_PILL_H: f64 = 60.0;
 
@@ -93,6 +93,10 @@ pub struct TaskItem {
     pub done: bool,
     pub pinned: bool,
     pub due_time: Option<String>,
+    #[serde(default)]
+    pub due_date: Option<String>,
+    #[serde(default)]
+    pub tag: Option<String>,
     pub created_at: u64,
 }
 
@@ -727,12 +731,6 @@ pub fn position_windows(app: &AppHandle, g: Geo) {
         .replace_taskbar
         .load(Ordering::Relaxed);
 
-    if let Some(w) = app.get_webview_window("cat-overlay") {
-        let _ = w.set_position(PhysicalPosition::new(g.x, g.y));
-        let _ = w.set_size(PhysicalSize::new(g.w, g.h.saturating_sub(1).max(100)));
-        let _ = w.set_always_on_top(true);
-        win32::apply_cat_click_through(&w);
-    }
     if let Some(w) = app.get_webview_window("notch-window") {
         let _ = w.set_size(PhysicalSize::new(
             (NOTCH_W * g.scale).round() as u32,
@@ -804,63 +802,9 @@ fn start_cursor_thread(app: AppHandle, initial: Geo) {
             let Some((px, py, left, right, middle, busy)) = win32::get_cursor_and_buttons() else {
                 continue;
             };
-            let (lc, rc, mc, scroll) = win32::drain_raw_mouse();
+            let _ = win32::drain_raw_mouse();
             let fs = state.fullscreen.load(Ordering::Relaxed);
-            let cat_on = state.cat_enabled.load(Ordering::Relaxed);
-            let in_ui = state.notch_interactive.load(Ordering::Relaxed)
-                || state.dock_interactive.load(Ordering::Relaxed);
-
-            if cat_on {
-                let sample = (px, py, left, right, middle, busy);
-                let has_raw = lc > 0 || rc > 0 || mc > 0 || scroll.abs() > 0.001;
-                let just_enabled = !was_cat_on;
-                if just_enabled || sample != last_sample || has_raw || tick % 30 == 0 {
-                    last_sample = sample;
-                    if let Some(w) = app.get_webview_window("cat-overlay") {
-                        let _ = w.emit(
-                            "cursor-position",
-                            CursorPayload {
-                                x: (px - g.x) as f64 / g.scale,
-                                y: (py - g.y) as f64 / g.scale,
-                                screen_w: g.w as f64 / g.scale,
-                                screen_h: g.h as f64 / g.scale,
-                                left,
-                                right,
-                                middle,
-                                busy,
-                                left_clicks: lc,
-                                right_clicks: rc,
-                                middle_clicks: mc,
-                                scroll,
-                                in_ui,
-                            },
-                        );
-                    }
-                }
-                if (left && !last_left) || lc > 0 {
-                    if let Some(w) = app.get_webview_window("cat-overlay") {
-                        let _ = w.emit(
-                            "mouse-click",
-                            CursorPayload {
-                                x: (px - g.x) as f64 / g.scale,
-                                y: (py - g.y) as f64 / g.scale,
-                                screen_w: g.w as f64 / g.scale,
-                                screen_h: g.h as f64 / g.scale,
-                                left,
-                                right,
-                                middle,
-                                busy,
-                                left_clicks: lc,
-                                right_clicks: rc,
-                                middle_clicks: mc,
-                                scroll,
-                                in_ui,
-                            },
-                        );
-                    }
-                }
-            }
-            was_cat_on = cat_on;
+            was_cat_on = state.cat_enabled.load(Ordering::Relaxed);
 
             if state.notch_visible.load(Ordering::Relaxed) && !fs {
                 let nx = (px - g.notch_x()) as f64 / g.scale;
@@ -868,9 +812,9 @@ fn start_cursor_thread(app: AppHandle, initial: Geo) {
                 let pinned = state.notch_pinned.load(Ordering::Relaxed);
                 let was = state.notch_interactive.load(Ordering::Relaxed);
 
-                let in_collapsed = hit(nx, 140.0, 480.0) && hit(ny, 0.0, 50.0);
-                let in_drag = left && hit(nx, 85.0, 535.0) && hit(ny, 0.0, 96.0);
-                let in_expanded = hit(nx, 24.0, 596.0) && hit(ny, 0.0, 305.0);
+                let in_collapsed = hit(nx, 140.0, 500.0) && hit(ny, 0.0, 50.0);
+                let in_drag = left && hit(nx, 85.0, 555.0) && hit(ny, 0.0, 96.0);
+                let in_expanded = hit(nx, 24.0, 616.0) && hit(ny, 0.0, 345.0);
                 let want = pinned || if was { in_expanded } else { in_collapsed || in_drag };
 
                 if want != was || (want && left != last_left) {
@@ -1036,7 +980,6 @@ pub fn run() {
             position_windows(&handle, geo);
             tray::setup_tray(&handle)?;
             tray::sync_visibility(&handle);
-            win32::start_raw_mouse_listener();
             start_cursor_thread(handle.clone(), geo);
             start_telemetry_thread(handle.clone());
             start_windows_thread(handle.clone());

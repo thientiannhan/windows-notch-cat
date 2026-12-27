@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { getTagMeta, saveTasksRemote } from "../tasks";
 import type { HoverPayload, Settings, ShelfItem, TaskItem, TelemetryPayload } from "../types";
-import { saveTasksRemote } from "../tasks";
 import { AppsLookTab } from "./AppsLookTab";
-import { CatControlTab } from "./CatControlTab";
 import { DropShelfWidget } from "./DropShelfWidget";
 import { MediaWidget } from "./MediaWidget";
 import { TaskFocusTab } from "./TaskFocusTab";
+import { WeekAheadTab } from "./WeekAheadTab";
 
-type NotchTab = "music" | "pomo" | "cat" | "stash" | "apps";
+type NotchTab = "pomo" | "week" | "music" | "stash" | "apps";
 
 const INITIAL_TELEMETRY: TelemetryPayload = {
   cpuPercent: 0,
@@ -28,7 +28,7 @@ const INITIAL_SETTINGS: Settings = {
   catColor: "black",
   catMode: "follow",
   catScale: 1,
-  catEnabled: true,
+  catEnabled: false,
   notchVisible: true,
   dockVisible: true,
   replaceTaskbar: true,
@@ -78,7 +78,7 @@ export function NotchWindow() {
   const [hovered, setHovered] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [pinned, setPinned] = useState(false);
-  const [tab, setTab] = useState<NotchTab>("music");
+  const [tab, setTab] = useState<NotchTab>("pomo");
   const [stashMode, setStashMode] = useState<"shelf" | "clip">("shelf");
 
   const [settings, setSettings] = useState<Settings>(INITIAL_SETTINGS);
@@ -133,7 +133,7 @@ export function NotchWindow() {
     on<Settings>("settings-changed", setSettings);
     on<TaskItem[]>("tasks-changed", setTasks);
     on<string>("notch-open-tab", (targetTab) => {
-      if (targetTab === "music" || targetTab === "pomo" || targetTab === "cat" || targetTab === "stash" || targetTab === "apps") {
+      if (targetTab === "pomo" || targetTab === "week" || targetTab === "music" || targetTab === "stash" || targetTab === "apps") {
         setTab(targetTab);
       }
       setPinned(true);
@@ -208,6 +208,7 @@ export function NotchWindow() {
   });
   const isPlaying = telemetry.media.isPlaying;
   const pinnedTask = tasks.find((t) => t.pinned && !t.done) ?? null;
+  const pinnedDot = pinnedTask ? getTagMeta(pinnedTask.tag).dot : "#C4B5FD";
   const doneTaskCount = tasks.filter((t) => t.done).length;
   const centerLabel =
     pomoRunning && pinnedTask
@@ -222,17 +223,6 @@ export function NotchWindow() {
 
   const dockTabs: { key: NotchTab; label: string; icon: JSX.Element }[] = [
     {
-      key: "music",
-      label: "Media",
-      icon: (
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M9 18V5l12-2v13" />
-          <circle cx="6" cy="18" r="3" />
-          <circle cx="18" cy="16" r="3" />
-        </svg>
-      ),
-    },
-    {
       key: "pomo",
       label: "Nhiệm vụ",
       icon: (
@@ -243,13 +233,26 @@ export function NotchWindow() {
       ),
     },
     {
-      key: "cat",
-      label: "Mèo",
+      key: "week",
+      label: "Tuần này",
       icon: (
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M5 10V4l4 3h6l4-3v6a7 7 0 0 1-14 0Z" />
-          <circle cx="9.5" cy="11.5" r="0.8" fill="currentColor" />
-          <circle cx="14.5" cy="11.5" r="0.8" fill="currentColor" />
+          <rect x="3" y="5" width="18" height="16" rx="3" />
+          <path d="M8 3v4M16 3v4M3 10h18" />
+          <circle cx="8" cy="15" r="1" fill="currentColor" stroke="none" />
+          <circle cx="12" cy="15" r="1" fill="currentColor" stroke="none" />
+          <circle cx="16" cy="15" r="1" fill="currentColor" stroke="none" />
+        </svg>
+      ),
+    },
+    {
+      key: "music",
+      label: "Media",
+      icon: (
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9 18V5l12-2v13" />
+          <circle cx="6" cy="18" r="3" />
+          <circle cx="18" cy="16" r="3" />
         </svg>
       ),
     },
@@ -297,7 +300,7 @@ export function NotchWindow() {
           <div className="nn-closed-bar" aria-hidden={expanded}>
             <div className="nn-slot-left">
               {pomoRunning || pinnedTask ? (
-                <span className="nn-pomo-dot" />
+                <span className="nn-pomo-dot" style={{ backgroundColor: pinnedDot }} />
               ) : (
                 <CpuRing pct={telemetry.cpuPercent} />
               )}
@@ -341,7 +344,7 @@ export function NotchWindow() {
               <button
                 type="button"
                 className="nn-icon-action"
-                onClick={() => setTab(tab === "apps" ? "music" : "apps")}
+                onClick={() => setTab(tab === "apps" ? "pomo" : "apps")}
                 title="Cài đặt"
                 aria-label="Cài đặt"
               >
@@ -353,17 +356,6 @@ export function NotchWindow() {
             </div>
 
             <div className="nn-body">
-              {tab === "music" && (
-                <MediaWidget
-                  media={telemetry.media}
-                  cpuPercent={telemetry.cpuPercent}
-                  ramPercent={telemetry.ramPercent}
-                  ramUsedGb={telemetry.ramUsedGb}
-                  ramTotalGb={telemetry.ramTotalGb}
-                  cpuHistory={cpuHistory}
-                />
-              )}
-
               {tab === "pomo" && (
                 <TaskFocusTab
                   tasks={tasks}
@@ -387,7 +379,20 @@ export function NotchWindow() {
                 />
               )}
 
-              {tab === "cat" && <CatControlTab settings={settings} />}
+              {tab === "week" && (
+                <WeekAheadTab tasks={tasks} onSaveTasks={handleSaveTasks} />
+              )}
+
+              {tab === "music" && (
+                <MediaWidget
+                  media={telemetry.media}
+                  cpuPercent={telemetry.cpuPercent}
+                  ramPercent={telemetry.ramPercent}
+                  ramUsedGb={telemetry.ramUsedGb}
+                  ramTotalGb={telemetry.ramTotalGb}
+                  cpuHistory={cpuHistory}
+                />
+              )}
 
               {tab === "stash" && (
                 <div className="nn-stash-page">

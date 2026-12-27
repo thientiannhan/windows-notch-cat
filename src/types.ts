@@ -337,11 +337,73 @@ export interface PowerDetails {
   plans: PowerPlanInfo[];
 }
 
+export type TaskTag = "work" | "personal" | "study" | "health" | "urgent";
+
+export interface TaskTagMeta {
+  key: TaskTag;
+  label: string;
+  dot: string;
+  bgDark: string;
+  bgLight: string;
+  borderDark: string;
+  borderLight: string;
+}
+
+export const TASK_TAGS: TaskTagMeta[] = [
+  {
+    key: "work",
+    label: "Công việc",
+    dot: "#93C5FD",
+    bgDark: "rgba(147, 197, 253, 0.14)",
+    bgLight: "rgba(147, 197, 253, 0.24)",
+    borderDark: "rgba(147, 197, 253, 0.34)",
+    borderLight: "rgba(59, 130, 246, 0.30)",
+  },
+  {
+    key: "personal",
+    label: "Cá nhân",
+    dot: "#FDBA74",
+    bgDark: "rgba(253, 186, 116, 0.14)",
+    bgLight: "rgba(253, 186, 116, 0.26)",
+    borderDark: "rgba(253, 186, 116, 0.34)",
+    borderLight: "rgba(234, 88, 12, 0.28)",
+  },
+  {
+    key: "study",
+    label: "Học tập",
+    dot: "#C4B5FD",
+    bgDark: "rgba(196, 181, 253, 0.15)",
+    bgLight: "rgba(196, 181, 253, 0.26)",
+    borderDark: "rgba(196, 181, 253, 0.34)",
+    borderLight: "rgba(124, 58, 237, 0.28)",
+  },
+  {
+    key: "health",
+    label: "Sức khỏe",
+    dot: "#86EFAC",
+    bgDark: "rgba(134, 239, 172, 0.14)",
+    bgLight: "rgba(134, 239, 172, 0.26)",
+    borderDark: "rgba(134, 239, 172, 0.32)",
+    borderLight: "rgba(22, 163, 74, 0.26)",
+  },
+  {
+    key: "urgent",
+    label: "Gấp",
+    dot: "#FDA4AF",
+    bgDark: "rgba(253, 164, 175, 0.15)",
+    bgLight: "rgba(253, 164, 175, 0.28)",
+    borderDark: "rgba(253, 164, 175, 0.36)",
+    borderLight: "rgba(225, 29, 72, 0.28)",
+  },
+];
+
 export interface TaskItem {
   id: string;
   title: string;
   done: boolean;
   pinned: boolean;
   dueTime: string | null;
+  dueDate?: string | null;
+  tag?: TaskTag | null;
   createdAt: number;
 }

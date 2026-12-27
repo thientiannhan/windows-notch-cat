@@ -117,14 +117,6 @@ export function AppsLookTab({ settings }: AppsLookTabProps) {
           <span className="nn-dot" />
           Thanh 7 viên thuốc
         </button>
-        <button
-          type="button"
-          className={`nn-switch-chip ${settings.catEnabled ? "on" : ""}`}
-          onClick={() => invoke("set_cat_enabled", { enabled: !settings.catEnabled }).catch(() => {})}
-        >
-          <span className="nn-dot" />
-          Mèo màn hình
-        </button>
       </div>
     </div>
   );

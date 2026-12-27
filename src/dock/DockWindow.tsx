@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { NotchTheme, QuickState, Settings, TaskItem, TelemetryPayload, WinEntry } from "../types";
-import { saveTasksRemote } from "../tasks";
+import { getTagMeta, saveTasksRemote } from "../tasks";
 import { ContextPanel } from "./ContextPanel";
 import { QuickPanel, type QuickTab } from "./QuickPanel";
 import { TaskPanel } from "./TaskPanel";
@@ -145,7 +145,6 @@ export function DockWindow() {
   const [copiedFlash, setCopiedFlash] = useState(false);
 
   const [theme, setTheme] = useState<NotchTheme>("classic");
-  const [catEnabled, setCatEnabled] = useState(true);
   const [todayCount, setTodayCount] = useState<number>(() => {
     try {
       const saved = Number(localStorage.getItem(TODAY_KEY()));
@@ -227,7 +226,6 @@ export function DockWindow() {
       .then((s) => {
         if (!disposed) {
           setTheme(s.notchTheme);
-          setCatEnabled(s.catEnabled);
         }
       })
       .catch(() => {});
@@ -242,7 +240,6 @@ export function DockWindow() {
 
     on<Settings>("settings-changed", (s) => {
       setTheme(s.notchTheme);
-      setCatEnabled(s.catEnabled);
     });
     on<TaskItem[]>("tasks-changed", setTasks);
     on<WinEntry[]>("windows-changed", setWindows);
@@ -435,9 +432,9 @@ export function DockWindow() {
                 setTasks(next);
                 saveTasksRemote(next);
               }}
-              onOpenNotch={() => {
+              onOpenNotch={(tab = "pomo") => {
                 setOpenPanel(null);
-                invoke("open_notch_tab", { tab: "pomo" }).catch(() => {});
+                invoke("open_notch_tab", { tab }).catch(() => {});
               }}
             />
           ) : openPanel === "context" ? (
@@ -502,13 +499,21 @@ export function DockWindow() {
               <span className="sm-dim">{total === 0 ? "việc" : "xong"}</span>
               {total > 0 && (
                 <span className="sm-dots-7" aria-hidden="true">
-                  {shown.map((t) => (
-                    <i
-                      key={t.id}
-                      className={t.done ? "on" : ""}
-                      title={t.title}
-                    />
-                  ))}
+                  {shown.map((t) => {
+                    const dotCol = getTagMeta(t.tag).dot;
+                    return (
+                      <i
+                        key={t.id}
+                        className={t.done ? "on" : ""}
+                        title={t.title}
+                        style={
+                          t.done
+                            ? { backgroundColor: dotCol, opacity: 1 }
+                            : { backgroundColor: dotCol, opacity: 0.28 }
+                        }
+                      />
+                    );
+                  })}
                   {extra > 0 && <span className="sm-task-more">+{extra}</span>}
                 </span>
               )}
@@ -789,25 +794,6 @@ export function DockWindow() {
             </button>
           ))}
         </div>
-
-        {/* Circular Cat Control Orb */}
-        <button
-          type="button"
-          className={`sm-island sm-orb ${catEnabled ? "on" : ""}`}
-          onMouseEnter={() => setTooltip("Trái: bật/tắt mèo · Phải: Loading trên trán")}
-          onClick={() => invoke("set_cat_enabled", { enabled: !catEnabled }).catch(() => {})}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            invoke("cat_action", { action: "loading" }).catch(() => {});
-          }}
-          aria-label="Điều khiển mèo"
-        >
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M5 10V4l4 3h6l4-3v6a7 7 0 0 1-14 0Z" />
-            <circle cx="9.5" cy="11.5" r="0.8" fill="currentColor" />
-            <circle cx="14.5" cy="11.5" r="0.8" fill="currentColor" />
-          </svg>
-        </button>
 
         {/* Pill 7: Disk Free Space Ring (click -> C:\) */}
         <button
